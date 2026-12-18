@@ -9,6 +9,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Intervention\Image\Interfaces\ImageInterface;
 use Intervention\Image\Laravel\Facades\Image;
 
 class BuildPwaManifest implements ShouldQueue
@@ -150,7 +151,7 @@ class BuildPwaManifest implements ShouldQueue
             return;
         }
 
-        $img = Image::make($source)->backup();
+        $img = Image::read($source);
 
         // Standard WPA icons
         foreach ([192, 512] as $size) {
@@ -185,11 +186,12 @@ class BuildPwaManifest implements ShouldQueue
         }
     }
 
-    private function makeIcon(\Intervention\Image\Image &$img, int $size, ?string $filename = null): string
+    private function makeIcon(ImageInterface $img, int $size, ?string $filename = null): string
     {
         $filename = $filename ? "{$filename}.png" : "icon-{$size}.png";
         if (! File::exists("{$this->rootPath}/{$filename}")) {
-            $img->reset()->resize($size, $size)->save("{$this->rootPath}/{$filename}");
+            // Intervention Image v3 modifies images in place, so resize a copy of the source each time.
+            (clone $img)->resize($size, $size)->toPng()->save("{$this->rootPath}/{$filename}");
         }
 
         return "{$this->publicPath}/{$filename}";
